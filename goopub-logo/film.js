@@ -6,7 +6,7 @@
 // or re-typeset; the film only moves the pieces.
 import * as M from './lib/motion.js';
 
-const { W, H, E, TAU, prog, lerp, springU, SPRING, wobble, ring, mulberry32 } = M;
+const { W, H, FORMAT, E, TAU, prog, lerp, springU, SPRING, wobble, ring, mulberry32 } = M;
 
 // Brand tokens, measured from the supplied logo: one blue, white art.
 const C = { blue: '#0150F8', white: '#FFFFFF' };
@@ -45,8 +45,33 @@ const A_G = [692.6, 500.0];       // G alone
 const A_G1 = [675.8, 495.8];      // G + inner fan
 const A_MARK = [614.0, 495.8];    // whole mark
 const A_LOCKUP = [626.6, 629.9];  // mark + wordmark + tagline
-const S_HERO = 2.6, S_MARK = 1.45, S_LOCKUP = 1.04;   // screen px per logo px: on the play button, the mark alone, the full lockup
 const MOVE = { stiffness: 170, damping: 24 };
+
+// ---------------------------------------------------------------- layout per format
+// Everything that depends on the shape of the frame. Timing, easing and the order of events are the
+// same in every format; only these numbers change. The lockup always comes to rest centred on the
+// frame. In 9x16 its size is set by the platform UI on the right (FORMAT.safe ends at x = 930). Its
+// widest moment is the pop on the "ching" (beat 6), when the b reaches x = 930; at the end of the
+// push-in it is 765 px wide, 157 to 923.
+const LAYOUT = FORMAT.pick({
+  '16x9': {
+    hero: 2.6, mark: 1.45, lockup: 1.04,   // camera, screen px per logo px: on the play button, the mark alone, the full lockup
+    fly: 1180,                             // how far out each wordmark letter starts (logo px)
+    fanIn: [-58, 700], fanOut: [-64, 720], // each fan blade's start: degrees round the G before its place, logo px further out
+    ghost: { at: [-W * 0.4, H * 0.1], rot: -9, scale: 3.3 },   // background blades: offset from the frame centre (px), angle (deg), size
+    bloom: 760,                            // radius of the light behind the logo on the "ching" (px)
+    bg: W,                                 // the background lift and vignette are sized from the long side
+  },
+  '9x16': {
+    hero: 2.3, mark: 1.1, lockup: 0.756,
+    fly: 900,
+    fanIn: [-58, 450], fanOut: [-64, 1000],
+    ghost: { at: [-W * 0.16, H * 0.4], rot: 107, scale: 3.7 },
+    bloom: 580,
+    bg: H,
+  },
+});
+const S_HERO = LAYOUT.hero, S_MARK = LAYOUT.mark, S_LOCKUP = LAYOUT.lockup;
 
 let P = {};          // pieces by id: { path, bbox [x, y, w, h], c [cx, cy] }
 let UNION = null;    // every piece in one path: the glint's mask
@@ -138,7 +163,7 @@ function wordmark(ctx, u) {
     const p = prog(u, land - 0.8, land);
     if (p <= 0) continue;
     const f = p ** 2.2, b = P[id].bbox;
-    let dx = -dir * 1180 * (1 - f);
+    let dx = -dir * LAYOUT.fly * (1 - f);
     for (const [, land2, dir2] of WORD) if (land2 > land) dx += dir2 * 7 * ring(u - land2, 1.6, 5);
     const hit = wobble(u - land, 2.3, 5.5);
     const lean = p < 1 ? 0.2 * p ** 1.2 : 0.17 * hit;   // leans into the run, whips back on the stop
@@ -185,17 +210,19 @@ function glint(ctx, u) {
 }
 
 // Behind everything: the logo's own fan blades, huge and tone-on-tone, bleeding off both sides of the
-// 16:9 frame. They sit on a far plane (a fraction of the camera's zoom) and turn very slowly, so the
-// pull-backs have depth and the hold is never a still.
+// 16:9 frame; in the 9:16 frame they sit above and below the logo and bleed off its edges
+// (LAYOUT.ghost). They sit on a far plane (a fraction of the camera's zoom) and turn very slowly, so
+// the pull-backs have depth and the hold is never a still.
 const GHOST = [390, 470];   // roughly the middle of the two blades, in logo space
 function ghost(ctx, u, cam) {
-  const z = (cam.s / S_LOCKUP) ** 0.22, turn = rad(-9 + 0.55 * u);
+  const { at, rot, scale } = LAYOUT.ghost;
+  const z = (cam.s / S_LOCKUP) ** 0.22, turn = rad(rot + 0.55 * u);
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(z, z);
   ctx.fillStyle = 'rgba(255,255,255,0.045)';
   for (const flip of [0, Math.PI]) {
     ctx.save();
-    ctx.rotate(flip); ctx.translate(-W * 0.4, H * 0.1); ctx.rotate(turn); ctx.scale(3.3, 3.3); ctx.translate(-GHOST[0], -GHOST[1]);
+    ctx.rotate(flip); ctx.translate(at[0], at[1]); ctx.rotate(turn); ctx.scale(scale, scale); ctx.translate(-GHOST[0], -GHOST[1]);
     ctx.fill(P.petalOut.path, 'evenodd'); ctx.fill(P.petalIn.path, 'evenodd');
     ctx.restore();
   }
@@ -211,14 +238,14 @@ function draw(ctx, u) {
   const bloom = u >= 6 ? 0.16 * Math.exp(-(u - 6) / 0.9) : 0;
   if (bloom > 0.004) {
     const y = H / 2 + (A_MARK[1] - cam.ay) * cam.s;
-    const g = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, 760);
+    const g = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, LAYOUT.bloom);
     g.addColorStop(0, `rgba(255,255,255,${bloom})`); g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   ctx.translate(W / 2, H / 2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.ax, -cam.ay);
   ctx.fillStyle = C.white;
-  fan(ctx, u, 'petalOut', 2.5, rad(-64), 720);
-  fan(ctx, u, 'petalIn', 2, rad(-58), 700);
+  fan(ctx, u, 'petalOut', 2.5, rad(LAYOUT.fanOut[0]), LAYOUT.fanOut[1]);
+  fan(ctx, u, 'petalIn', 2, rad(LAYOUT.fanIn[0]), LAYOUT.fanIn[1]);
   letterG(ctx, u);
   play(ctx, u);
   wordmark(ctx, u);
@@ -249,10 +276,11 @@ async function init() {
   BG = document.createElement('canvas'); BG.width = W; BG.height = H;
   const b = BG.getContext('2d');
   b.fillStyle = C.blue; b.fillRect(0, 0, W, H);
-  let g = b.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.5);
+  const R = LAYOUT.bg;
+  let g = b.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R * 0.5);
   g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   b.fillStyle = g; b.fillRect(0, 0, W, H);
-  g = b.createRadialGradient(W / 2, H / 2, W * 0.36, W / 2, H / 2, W * 0.62);
+  g = b.createRadialGradient(W / 2, H / 2, R * 0.36, W / 2, H / 2, R * 0.62);
   g.addColorStop(0, 'rgba(0,10,60,0)'); g.addColorStop(1, 'rgba(0,10,60,0.22)');
   b.fillStyle = g; b.fillRect(0, 0, W, H);
 

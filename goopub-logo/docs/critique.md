@@ -58,3 +58,92 @@ What is left (not fixed):
 
 Checks failed: none.
 Verdict: READY
+
+## 9:16 cut
+
+The same film in 1080x1920. Timing, easing, the order of events and the sound are unchanged; only the
+`LAYOUT` numbers in `film.js` differ per format (camera scales, how far out the letters and the fan
+blades start, the background blades, the bloom, the size of the background). The 16:9 picture is
+unchanged: 60 frames rendered from this version match the previous version's frames byte for byte.
+Sheets and strips are in `out/goopub-logo/` as `p1_*_9x16.png` to `p4_*_9x16.png`: contact sheet, phone
+sheet and strips a-f round beats 0-1, 1.6-2.6, 3-4, 4-5.4, 5.6-6.6 and 6.8-7.6.
+
+### Round 1
+| hook | read | motion | variety | brand | sync | min |
+|  7   |  8   |   7    |    7    |   8   |  9   |  7  |
+
+Worst three:
+1. [beats 0-12] The background blades, first placed at 81 degrees, read as two horizontal bands with a
+   blunt end beside the logo, not as the logo's blades. FIX: turned to 107 degrees at
+   (-0.12 W, 0.375 H), 3.2x, so one blade arches over the lockup and one under it, with clear blue
+   between.
+2. [beats 0.5-0.6] At the 16:9 opening scale (2.6) the G's sweep came within 13 px of the right edge
+   of the narrow frame on frame 16 (84 px in 16:9). FIX: `hero` 2.6 -> 2.3; the margin is 49 px.
+3. [beats 1.6-2.5] The fan blades were started closer and with less turn (-40 and -30 degrees) to keep
+   them near the narrow frame: the spiral was lost and the outer blade crept along the edge as a
+   sliver. With the 16:9 values unchanged the outer blade would have started inside the tall frame.
+   FIX: the 16:9 turn (-58 and -64 degrees) with new distances, 450 and 1000 logo px. Both blades
+   start outside the frame and cross its left edge.
+
+Checks failed: art too close to the frame edge (see 2).
+Verdict: ANOTHER ROUND
+
+### Round 2
+| hook | read | motion | variety | brand | sync | min |
+|  8   |  8   |   8    |    8    |   9   |  9   |  8  |
+
+Worst three:
+1. [beats 6-12] At 3.2x the upper background blade's rounded head sat wholly inside the frame and read
+   as a lozenge. In 16:9 the blades run off the frame. FIX: 3.7x at (-0.16 W, 0.4 H). Both blades now
+   run off the sides and stay about 90 px clear of the lockup.
+2. [beats 2.2-2.5] The outer fan blade lands 89 px from the left edge of the frame, so it is in view
+   for 9 frames before it lands (11 in 16:9) and half in view for only 3 (8 in 16:9). Starts of
+   -45/800, -30/700 and -64/1200 were rendered and compared: none was better. NOT FIXED: kept at
+   -64/1000, which keeps the 16:9 turn.
+3. [beat 6] On the "ching" the lockup pops for two frames and its right edge passed the safe line at
+   x = 930 by 6 px. Left in this round as a two-frame transient; fixed in round 3.
+
+Checks failed: safe area on two frames (see 3).
+Verdict: ANOTHER ROUND
+
+### Round 3
+| hook | read | motion | variety | brand | sync | min |
+|  8   |  8   |   8    |    8    |   9   |  9   |  8  |
+
+Worst three:
+1. [beat 6] Measured on the first full render: the lockup's right edge was at x = 936 on frame 180 and
+   932 on frame 181, and on or inside the line on every other frame (930 at the end of the push-in).
+   The lockup has to stay clear of the platform UI on every frame. FIX: `lockup` 0.77 -> 0.756, the
+   largest scale at which every sub-frame sample of the pop stays at or under 930. The lockup is 1.8%
+   smaller: 760 px wide at 5.0 s, not 774.
+2. [beats 2.2-2.5] The outer fan blade's short flight, unchanged since round 2. See "What is left".
+3. [beats 6-12] CREATIVE AGENCY is not readable on the phone sheet. See "What is left".
+
+Checks failed: safe area on two frames (see 1).
+Verdict: ANOTHER ROUND
+
+### Round 4
+| hook | read | motion | variety | brand | sync | min |
+|  8   |  8   |   8    |    8    |   9   |  9   |  8  |
+
+Evidence, measured on `deliver/goopub-logo-9x16.mp4`: the lockup at 5.0 s is 760 px wide (x 160-920,
+y 654-1266) and centred on (540, 960). From the frame the wordmark is complete to the last frame its
+right edge is never past x = 929 (929 on the pop, 922 on the last frame). The mark alone fills 769 px
+of the 1080 at 1.5 s. Nothing but the play button on frame 0 first appears inside the frame: the fan
+blades first show on the left border at frames 50 and 68, the letters on alternating borders at
+frames 107, 116, 126, 135, 144 and 152 (the 16:9 letters cross their borders at 108, 116, 125, 134,
+143 and 151). Grain and background reach every edge and corner of the tall frame with no step. GooPub
+is readable on the phone sheet from beat 5.25 to the end. The hit list and the mix are the 16:9 ones:
+17/21 hits within 11 ms of an onset, master -14.1 LUFS, -1.3 dBTP.
+
+What is left (not fixed):
+1. [beats 2.2-2.5] The outer fan blade's entry is shorter than in 16:9: 9 frames in view before it
+   lands instead of 11, and half in view for only the last 3 instead of 8. It lands 89 px from the
+   frame edge, so any path spends its last frames crossing that edge.
+2. [beats 6-12] CREATIVE AGENCY is 22 px tall and is not readable on the phone sheet. That is the
+   logo's own proportion, and the lockup cannot grow: its width is set by the safe area. Because the
+   pop sets the size, the lockup at the end of the hold stops 8 px short of the safe line.
+3. [sound] As for 16:9, the mix has not been heard by a person.
+
+Checks failed: none.
+Verdict: READY

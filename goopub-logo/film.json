@@ -2,7 +2,8 @@
  "title": "GooPub logo animation",
  "duration": 6,
  "formats": [
-  "16x9"
+  "16x9",
+  "9x16"
  ],
  "poster": 5.0
 }
